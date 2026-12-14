@@ -1,14 +1,25 @@
 import { useMutation } from "react-query";
 
-const KEY = "QjMwskBJVDuuVwHxmJuI";
-const SECRET = "oJQZXITXAiAYDBdzvOUgdKIoWnTLvlQn";
+const SECRET = "hjLGSeTHqaHqTYToiYvasaRQJJXRFBspGouqnmuO";
+
+const DISCOGS_API = "/discogs";
+
+async function authorizedFetch(url: string): Promise<Response> {
+  return fetch(url, {
+    headers: {
+      Authorization: `Discogs token=${SECRET}`,
+    },
+  });
+}
 
 async function paginatedFetch(url: string): Promise<Release[]> {
-  const response = await fetch(url);
+  const response = await authorizedFetch(url);
   const data = await response.json();
 
-  if (data.message) {
-    throw new Error("User does not exist or may have been deleted.");
+  if (!response.ok || data.message) {
+    throw new Error(
+      data.message || "User does not exist or may have been deleted.",
+    );
   }
 
   let albums: Release[] = [...data.releases];
@@ -24,23 +35,22 @@ async function paginatedFetch(url: string): Promise<Release[]> {
 
     await Promise.all(
       urls.map(async (u) => {
-        const response = await fetch(u);
-        const data = await response.json();
-        albums.push(...data.releases);
-      })
+        const pageResponse = await authorizedFetch(u);
+        const pageData = await pageResponse.json();
+        if (!pageResponse.ok || pageData.message) {
+          throw new Error(pageData.message || "Could not load the collection.");
+        }
+        albums.push(...pageData.releases);
+      }),
     );
   }
   return albums;
 }
 
 const fetchAlbums = async (userName: string): Promise<Release[]> => {
-  const URL = `https://api.discogs.com/users/${userName}/collection/folders/0/releases?&per_page=100&key=${KEY}&secret=${SECRET}`;
-  try {
-    const albums = await paginatedFetch(URL);
-    return albums;
-  } catch (e) {
-    throw e;
-  }
+  const URL = `${DISCOGS_API}/users/${encodeURIComponent(userName)}/collection/folders/0/releases?per_page=100`;
+  const albums = await paginatedFetch(URL);
+  return albums;
 };
 
 export const useFetchAlbums = () => {

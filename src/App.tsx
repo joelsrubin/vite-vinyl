@@ -13,10 +13,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage setData={setData} />} />
         <Route
-          path="/library/:userName"
+          path="/:userName"
           element={<Library data={data} setData={setData} />}
         />
-        <Route path="/menu/:userName" element={<Menu />} />
         <Route path="/cardView" element={<CardView />} />
       </Routes>
     </BrowserRouter>

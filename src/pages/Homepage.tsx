@@ -28,7 +28,7 @@ export function HomePage({
     mutateAsync(userName, {
       onSuccess: (result) => {
         setData(result);
-        navigate(`/menu/${userName}`);
+        navigate(`/${userName}`);
       },
       onError: (e: unknown) => {
         setError(e as Error);
@@ -73,7 +73,7 @@ export function HomePage({
           <button
             type="submit"
             className={`${getMobileStyle(
-              isMobile
+              isMobile,
             )} bg-green-200 p-5 rounded hover:bg-green-300 font-mono whitespace-no-wrap text-center text-xl mt-10 ${
               isLoading && "pointer-events-none touch-none hover:bg-green-200"
             }`}

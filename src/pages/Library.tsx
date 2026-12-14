@@ -46,7 +46,7 @@ function Library({
       </h1>
 
       <nav className="flex justify-center align-middle items-center gap-6 mt-4 flex-row">
-        <MyLink to={`/menu/${userName}`} text="Menu" />
+        <MyLink to={`/`} text="Logout" />
       </nav>
       <MyTable items={data} />
     </div>
