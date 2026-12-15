@@ -102,7 +102,7 @@ function Library() {
   }
 
   return (
-    <div className="flex h-[100svh] flex-col overflow-hidden md:block md:h-auto md:overflow-visible">
+    <div className="flex h-[100svh] flex-col overflow-hidden">
       <h1 className="mt-4 shrink-0 text-center font-mono text-2xl md:mt-10">
         Disco <span className="text-sm text-gray-500">({albums.length})</span>
       </h1>
@@ -174,13 +174,23 @@ function Library() {
             {playing.basic_information.year > 0 && (
               <p className="text-gray-500">{playing.basic_information.year}</p>
             )}
-            <button
-              type="button"
-              className="mt-6 bg-green-200 p-5 rounded hover:bg-green-300 font-mono text-xl"
-              onClick={() => setNowPlaying(null)}
-            >
-              close
-            </button>
+            <div className="mt-6 flex justify-center gap-3">
+              <button
+                type="button"
+                className="rounded bg-green-200 p-5 font-mono text-xl hover:bg-green-300 disabled:opacity-50"
+                onClick={putARecordOn}
+                disabled={visible.length < 2}
+              >
+                spin again
+              </button>
+              <button
+                type="button"
+                className="rounded bg-green-200 p-5 font-mono text-xl hover:bg-green-300"
+                onClick={() => setNowPlaying(null)}
+              >
+                close
+              </button>
+            </div>
           </div>
         </div>
       )}

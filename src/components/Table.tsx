@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ColumnDef,
@@ -25,7 +25,29 @@ type Album = {
   year: number;
 };
 
-const NARROW_QUERY = "(max-width: 767px)";
+const SMALL_QUERY = "(max-width: 767px)";
+const MID_QUERY = "(max-width: 1279px)";
+
+type ViewportTier = "small" | "mid" | "large";
+
+const columnWidths: Record<ViewportTier, Record<string, string>> = {
+  small: {
+    title: "55%",
+    artists: "45%",
+  },
+  mid: {
+    title: "40%",
+    artists: "30%",
+    genres: "30%",
+  },
+  large: {
+    title: "28%",
+    artists: "22%",
+    year: "10%",
+    genres: "20%",
+    labels: "20%",
+  },
+};
 
 const columns: ColumnDef<Album>[] = [
   {
@@ -55,30 +77,127 @@ const columns: ColumnDef<Album>[] = [
   },
 ];
 
-function useNarrowViewport() {
-  const [narrow, setNarrow] = useState(
-    () => window.matchMedia(NARROW_QUERY).matches,
-  );
-
-  useEffect(() => {
-    const media = window.matchMedia(NARROW_QUERY);
-    const onChange = () => setNarrow(media.matches);
-    media.addEventListener("change", onChange);
-    setNarrow(media.matches);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
-  return narrow;
+function viewportTier(): ViewportTier {
+  if (window.matchMedia(SMALL_QUERY).matches) return "small";
+  if (window.matchMedia(MID_QUERY).matches) return "mid";
+  return "large";
 }
 
-function narrowColumnVisibility(narrow: boolean): VisibilityState {
-  if (!narrow) return {};
+function useViewportTier() {
+  const [tier, setTier] = useState(viewportTier);
+
+  useEffect(() => {
+    const small = window.matchMedia(SMALL_QUERY);
+    const mid = window.matchMedia(MID_QUERY);
+    const onChange = () => setTier(viewportTier());
+    small.addEventListener("change", onChange);
+    mid.addEventListener("change", onChange);
+    setTier(viewportTier());
+    return () => {
+      small.removeEventListener("change", onChange);
+      mid.removeEventListener("change", onChange);
+    };
+  }, []);
+
+  return tier;
+}
+
+function columnVisibilityFor(tier: ViewportTier): VisibilityState {
+  if (tier === "small") {
+    return {
+      year: false,
+      genres: false,
+      labels: false,
+      styles: false,
+    };
+  }
+  if (tier === "mid") {
+    return {
+      year: false,
+      labels: false,
+      styles: false,
+    };
+  }
   return {
-    year: false,
-    genres: false,
-    labels: false,
     styles: false,
   };
+}
+
+const DOT_SIZE = 20;
+const DOT_GAP = 4;
+
+function PageDots({
+  count,
+  pageIndex,
+  onSelect,
+}: {
+  count: number;
+  pageIndex: number;
+  onSelect: (index: number) => void;
+}) {
+  const frameRef = useRef<HTMLElement>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const measure = () => {
+      const style = getComputedStyle(frame);
+      const inner =
+        frame.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      setFrameWidth(Math.max(0, Math.floor(inner)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+
+  const contentWidth = count * DOT_SIZE + Math.max(0, count - 1) * DOT_GAP;
+  const fits = frameWidth === 0 || contentWidth <= frameWidth;
+  const activeCenter = pageIndex * (DOT_SIZE + DOT_GAP) + DOT_SIZE / 2;
+  const shift = fits
+    ? 0
+    : Math.min(
+        0,
+        Math.max(frameWidth - contentWidth, frameWidth / 2 - activeCenter),
+      );
+
+  return (
+    <nav
+      ref={frameRef}
+      aria-label="Pages"
+      className="shrink-0 overflow-hidden px-4 py-3"
+    >
+      <div
+        className={`flex gap-1 transition-transform duration-300 ${
+          fits ? "justify-center" : ""
+        }`}
+        style={fits ? undefined : { transform: `translateX(${shift}px)` }}
+      >
+        {Array.from({ length: count }, (_, index) => (
+          <button
+            key={index}
+            type="button"
+            aria-label={`Page ${index + 1}`}
+            aria-current={index === pageIndex ? "true" : undefined}
+            className="flex h-5 w-5 shrink-0 items-center justify-center"
+            onClick={() => onSelect(index)}
+          >
+            <span
+              className={`block rounded-full ${
+                index === pageIndex
+                  ? "h-2.5 w-2.5 bg-green-200"
+                  : "h-2 w-2 bg-gray-300"
+              }`}
+            />
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
 }
 
 function toRows(items: Release[]): Album[] {
@@ -98,13 +217,31 @@ function AlbumTable({
   headerGroups,
   rows,
   className,
+  fill,
+  rowHeight,
+  tier,
 }: {
   headerGroups: HeaderGroup<Album>[];
   rows: Row<Album>[];
   className: string;
+  fill?: boolean;
+  rowHeight?: number;
+  tier?: ViewportTier;
 }) {
   return (
     <table className={className}>
+      {fill && (
+        <colgroup>
+          {headerGroups[0]?.headers.map((header) => (
+            <col
+              key={header.id}
+              style={{
+                width: columnWidths[tier ?? "large"][header.column.id] ?? "auto",
+              }}
+            />
+          ))}
+        </colgroup>
+      )}
       <thead>
         {headerGroups.map((headerGroup) => (
           <tr key={headerGroup.id}>
@@ -113,7 +250,7 @@ function AlbumTable({
                 <th
                   key={header.id}
                   colSpan={header.colSpan}
-                  className="px-5 text-left mr-5"
+                  className="mr-5 whitespace-nowrap px-5 text-left"
                 >
                   {header.isPlaceholder ? null : (
                     <div
@@ -142,11 +279,34 @@ function AlbumTable({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.id} className="odd:bg-slate-100">
+          <tr
+            key={row.id}
+            className="odd:bg-slate-100"
+            style={fill && rowHeight ? { height: rowHeight } : undefined}
+          >
             {row.getVisibleCells().map((cell) => {
+              const value = flexRender(
+                cell.column.columnDef.cell,
+                cell.getContext(),
+              );
               return (
-                <td key={cell.id} className="break-words py-3 pl-5 pr-5 text-left md:py-5">
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                <td
+                  key={cell.id}
+                  className={
+                    fill
+                      ? "relative overflow-hidden p-0 text-left"
+                      : "break-words py-3 pl-5 pr-5 text-left"
+                  }
+                >
+                  {fill ? (
+                    <div className="absolute inset-0 flex items-center overflow-hidden px-5">
+                      <span className="max-h-full min-w-0 overflow-hidden break-words">
+                        {value}
+                      </span>
+                    </div>
+                  ) : (
+                    value
+                  )}
                 </td>
               );
             })}
@@ -158,10 +318,11 @@ function AlbumTable({
 }
 
 export function MyTable({ items }: { items: Release[] }) {
-  const narrow = useNarrowViewport();
+  const tier = useViewportTier();
+  const narrow = tier === "small";
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
-    () => narrowColumnVisibility(window.matchMedia(NARROW_QUERY).matches),
+    () => columnVisibilityFor(viewportTier()),
   );
   const emblaOptions = useMemo(
     () => ({
@@ -195,8 +356,8 @@ export function MyTable({ items }: { items: Release[] }) {
   }
 
   useEffect(() => {
-    setColumnVisibility(narrowColumnVisibility(narrow));
-  }, [narrow]);
+    setColumnVisibility(columnVisibilityFor(tier));
+  }, [tier]);
 
   useEffect(() => {
     if (!emblaApi) return;
@@ -232,6 +393,26 @@ export function MyTable({ items }: { items: Release[] }) {
   }
 
   const headerGroups = table.getHeaderGroups();
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState(0);
+
+  useEffect(() => {
+    if (narrow) return;
+    const chart = chartRef.current;
+    if (!chart) return;
+    const measure = () => {
+      const headerHeight =
+        chart.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const next = Math.floor(
+        Math.max(0, chart.clientHeight - headerHeight) / pageSize,
+      );
+      setRowHeight((current) => (current === next ? current : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(chart);
+    return () => observer.disconnect();
+  }, [narrow, pageSize, pages.length]);
 
   function showPage(direction: "previous" | "next") {
     if (narrow && emblaApi) {
@@ -244,7 +425,7 @@ export function MyTable({ items }: { items: Release[] }) {
   }
 
   return (
-    <div className={narrow ? "flex min-h-0 flex-1 flex-col" : undefined}>
+    <div className="flex min-h-0 flex-1 flex-col">
       {narrow ? (
         <div className="mt-4 min-h-0 flex-1 overflow-hidden" ref={emblaRef}>
           <div className="flex h-full">
@@ -265,38 +446,25 @@ export function MyTable({ items }: { items: Release[] }) {
           </div>
         </div>
       ) : (
-        <AlbumTable
-          headerGroups={headerGroups}
-          rows={table.getRowModel().rows}
-          className="font-mono place-items-center m-auto mt-10"
-        />
+        <div ref={chartRef} className="mt-4 min-h-0 flex-1 overflow-hidden">
+          <AlbumTable
+            headerGroups={headerGroups}
+            rows={table.getRowModel().rows}
+            className="w-full table-fixed font-mono"
+            fill
+            rowHeight={rowHeight}
+            tier={tier}
+          />
+        </div>
       )}
       {narrow ? (
-        <nav
-          aria-label="Pages"
-          className="flex shrink-0 items-center justify-center gap-1 overflow-x-auto px-4 py-3"
-        >
-          {pages.map((_, index) => (
-            <button
-              key={index}
-              type="button"
-              aria-label={`Page ${index + 1}`}
-              aria-current={index === pageIndex ? "true" : undefined}
-              className="flex h-5 w-5 shrink-0 items-center justify-center"
-              onClick={() => emblaApi?.scrollTo(index)}
-            >
-              <span
-                className={`block rounded-full ${
-                  index === pageIndex
-                    ? "h-2.5 w-2.5 bg-green-200"
-                    : "h-2 w-2 bg-gray-300"
-                }`}
-              />
-            </button>
-          ))}
-        </nav>
+        <PageDots
+          count={pages.length}
+          pageIndex={pageIndex}
+          onSelect={(index) => emblaApi?.scrollTo(index)}
+        />
       ) : (
-        <div className="justify-evenly content-center items-center flex mt-5 mb-5">
+        <div className="flex shrink-0 items-center justify-evenly py-4">
           <button
             className="border rounded p-5"
             onClick={() => showPage("previous")}
