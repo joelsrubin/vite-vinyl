@@ -2,28 +2,9 @@ import { useMutation } from "react-query";
 
 const SECRET = import.meta.env.VITE_API_KEY;
 
-const DISCOGS_API = "/discogs";
-
-async function authorizedFetch(url: string): Promise<Response> {
-  return fetch(url, {
-    headers: {
-      Authorization: `Discogs token=${SECRET}`,
-    },
-  });
-}
-
-async function readJson(response: Response) {
-  const text = await response.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error("Discogs returned a page instead of collection data.");
-  }
-}
-
 async function paginatedFetch(url: string): Promise<Release[]> {
-  const response = await authorizedFetch(url);
-  const data = await readJson(response);
+  const response = await fetch(url);
+  const data = await response.json();
 
   if (!response.ok || data.message) {
     throw new Error(
@@ -44,8 +25,8 @@ async function paginatedFetch(url: string): Promise<Release[]> {
 
     await Promise.all(
       urls.map(async (u) => {
-        const pageResponse = await authorizedFetch(u);
-        const pageData = await readJson(pageResponse);
+        const pageResponse = await fetch(u);
+        const pageData = await pageResponse.json();
         if (!pageResponse.ok || pageData.message) {
           throw new Error(pageData.message || "Could not load the collection.");
         }
@@ -57,9 +38,8 @@ async function paginatedFetch(url: string): Promise<Release[]> {
 }
 
 const fetchAlbums = async (userName: string): Promise<Release[]> => {
-  const URL = `${DISCOGS_API}/users/${encodeURIComponent(userName)}/collection/folders/0/releases?per_page=100`;
-  const albums = await paginatedFetch(URL);
-  return albums;
+  const URL = `https://api.discogs.com/users/${encodeURIComponent(userName)}/collection/folders/0/releases?per_page=100&token=${encodeURIComponent(SECRET)}`;
+  return paginatedFetch(URL);
 };
 
 export const useFetchAlbums = () => {
