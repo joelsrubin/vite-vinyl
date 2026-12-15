@@ -1,29 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { isMobile } from "react-device-detect";
-import { rankItem, RankingInfo } from "@tanstack/match-sorter-utils";
 import {
   ColumnDef,
   flexRender,
   getCoreRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   SortingState,
   useReactTable,
   VisibilityState,
-  FilterFn,
-  getFilteredRowModel,
-  getPaginationRowModel,
 } from "@tanstack/react-table";
-import DebouncedInput from "./DebouncedInput";
+import { isMobile } from "react-device-detect";
 import { omittedBasicInformation } from "../constants";
-import { compare, finalFormat, formatRows } from "../utils";
-import { useSearchParams } from "react-router-dom";
-
-declare module "@tanstack/table-core" {
-  interface FilterMeta {
-    itemRank: RankingInfo;
-  }
-}
+import { finalFormat, formatRows } from "../utils";
 
 type Album = {
   artists: string;
@@ -43,21 +32,67 @@ const optionsObj = isMobile
     }
   : {};
 
-const fuzzyFilter: FilterFn<any> = (row, columnId, value, addMeta) => {
-  // Rank the item
-  const itemRank = rankItem(row.getValue(columnId), value);
+const columns: ColumnDef<Album>[] = [
+  {
+    header: "Title",
+    cell: (info) => info.getValue(),
+    accessorKey: "title",
+  },
+  {
+    header: "Artists",
+    accessorKey: "artists",
+  },
+  {
+    header: "Year",
+    accessorKey: "year",
+  },
+  {
+    header: "Genres",
+    accessorKey: "genres",
+  },
+  {
+    header: "Labels",
+    accessorKey: "labels",
+  },
+  {
+    header: "Styles",
+    accessorKey: "styles",
+  },
+];
 
-  // Store the itemRank info
-  addMeta({
-    itemRank,
+function toRows(items: Release[]): Album[] {
+  const rows = items.map((album) => {
+    const row: Record<string, unknown> = {};
+    Object.keys(album.basic_information)
+      .filter((header) => !omittedBasicInformation.includes(header))
+      .forEach((header) => {
+        row[header] = album.basic_information[header as keyof Basicinformation];
+      });
+    return row;
   });
-
-  // Return if the item should be filtered in/out
-  return itemRank.passed;
-};
+  return finalFormat(formatRows(rows));
+}
 
 export function MyTable({ items }: { items: Release[] }) {
-  let [searchParams, setSearchParams] = useSearchParams();
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useState(
+    optionsObj as VisibilityState,
+  );
+  const data = useMemo(() => toRows(items), [items]);
+  const table = useReactTable({
+    data,
+    columns,
+    state: {
+      sorting,
+      columnVisibility,
+    },
+    onColumnVisibilityChange: setColumnVisibility,
+    onSortingChange: setSorting,
+    getSortedRowModel: getSortedRowModel(),
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  });
+
   if (items.length === 0) {
     return (
       <div className="flex justify-center content-center items-center min-h-screen">
@@ -65,141 +100,9 @@ export function MyTable({ items }: { items: Release[] }) {
       </div>
     );
   }
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [columnVisibility, setColumnVisibility] = useState(
-    optionsObj as VisibilityState
-  );
-
-  const [globalFilter, setGlobalFilter] = useState("");
-  const columns = Object.keys(items[0].basic_information).filter(
-    (h) => !omittedBasicInformation.includes(h)
-  );
-
-  // extract the row data for each album
-  const rows = items.map((album) => {
-    const row: any = {};
-    columns.forEach((header: any) => {
-      //@ts-ignore
-      row[header] = album.basic_information[header];
-    });
-    return row;
-  });
-
-  const data = formatRows(rows);
-  const final: Album[] = useMemo(() => finalFormat(data), []);
-  const artists = useMemo(
-    () => [...new Set(final.map((album) => album.artists))].sort(compare),
-    []
-  );
-
-  const cols: ColumnDef<Album>[] = useMemo(
-    () => [
-      {
-        header: "Title",
-        cell: (info) => info.getValue(),
-        accessorKey: "title",
-        sortable: true,
-      },
-      {
-        header: "Artists",
-        accessor: "artists",
-        accessorFn: (info) => info.artists,
-      },
-      {
-        header: "Year",
-        accessor: "year",
-        accessorFn: (info) => info.year,
-        sortable: false,
-      },
-      {
-        header: "Genres",
-        accessor: "genres",
-        accessorFn: (info) => info.genres,
-      },
-      {
-        header: "Labels",
-        accessor: "labels",
-        accessorFn: (info) => info.labels,
-      },
-
-      {
-        header: "Styles",
-        accessor: "styles",
-        accessorFn: (info) => info.styles,
-      },
-    ],
-    []
-  );
-  const table = useReactTable({
-    data: final,
-    columns: cols,
-    state: {
-      sorting,
-      columnVisibility,
-      globalFilter,
-    },
-    onGlobalFilterChange: setGlobalFilter,
-    globalFilterFn: fuzzyFilter,
-    onColumnVisibilityChange: setColumnVisibility,
-    onSortingChange: setSorting,
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    debugTable: true,
-  });
-
-  function handleChange(val: string) {
-    const params = new URLSearchParams();
-
-    if (val) {
-      params.append("query", val);
-      setSearchParams(params);
-      setGlobalFilter(val);
-    } else {
-      setSearchParams("");
-      setGlobalFilter("");
-    }
-  }
-
-  useEffect(() => {
-    if (searchParams.get("query")) {
-      setGlobalFilter(String(searchParams.get("query")));
-    }
-  }, [searchParams]);
 
   return (
     <>
-      <div
-        className={`justify-center content-center items-center flex mt-5 flex-col gap-4`}
-      >
-        <select
-          className={`p-4 text-lg shadow border border-block font-mono  ${
-            isMobile ? "w-1/2" : "w-1/4"
-          } `}
-          onChange={(e) => {
-            if (e.target.value === "select an option") {
-              setGlobalFilter("");
-            } else {
-              setGlobalFilter(e.target.value);
-            }
-          }}
-          value={globalFilter ?? ""}
-        >
-          <option value="select an option">All</option>
-          {artists.map((artist, i) => (
-            <option key={i}>{artist}</option>
-          ))}
-        </select>
-        <DebouncedInput
-          value={globalFilter ?? ""}
-          onChange={(value) => handleChange(String(value))}
-          className={`p-4 text-lg shadow border border-block font-mono ${
-            isMobile ? "w-1/2" : "w-1/4"
-          } `}
-          placeholder="Search all..."
-        />
-      </div>
       <table className="font-mono place-items-center m-auto mt-10 ">
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -222,7 +125,7 @@ export function MyTable({ items }: { items: Release[] }) {
                       >
                         {flexRender(
                           header.column.columnDef.header,
-                          header.getContext()
+                          header.getContext(),
                         )}
                         {{
                           asc: " 🔼",

@@ -1,47 +1,63 @@
-import { useMutation } from "react-query";
+import { useQueries, useQuery } from "react-query";
 
 const SECRET = import.meta.env.VITE_API_KEY;
+const PER_PAGE = 100;
 
-async function paginatedFetch(url: string): Promise<Release[]> {
-  const response = await fetch(url);
-  const data = await response.json();
+type CollectionPage = {
+  pagination: Pagination;
+  releases: Release[];
+};
 
+async function fetchCollectionPage(
+  userName: string,
+  page: number,
+): Promise<CollectionPage> {
+  const url = new URL(
+    `https://api.discogs.com/users/${encodeURIComponent(userName)}/collection/folders/0/releases`,
+  );
+  url.searchParams.set("per_page", String(PER_PAGE));
+  url.searchParams.set("page", String(page));
+  url.searchParams.set("token", SECRET);
+
+  const response = await fetch(url.toString());
+  const data = await response.json().catch(() => ({}));
+
+  if (response.status === 429) {
+    throw new Error(
+      "Discogs rate limit reached. Wait a moment, then try again.",
+    );
+  }
   if (!response.ok || data.message) {
     throw new Error(
       data.message || "User does not exist or may have been deleted.",
     );
   }
 
-  let albums: Release[] = [...data.releases];
-  if (data.pagination.pages > 10) {
-    throw new Error("Too many pages to fetch.");
-  }
-  if (data.pagination.pages > 1) {
-    let urls = [];
-
-    for (let i = 1; i < data.pagination.pages; i++) {
-      urls.push(`${url}&page=${i + 1}`);
-    }
-
-    await Promise.all(
-      urls.map(async (u) => {
-        const pageResponse = await fetch(u);
-        const pageData = await pageResponse.json();
-        if (!pageResponse.ok || pageData.message) {
-          throw new Error(pageData.message || "Could not load the collection.");
-        }
-        albums.push(...pageData.releases);
-      }),
-    );
-  }
-  return albums;
+  return data;
 }
 
-const fetchAlbums = async (userName: string): Promise<Release[]> => {
-  const URL = `https://api.discogs.com/users/${encodeURIComponent(userName)}/collection/folders/0/releases?per_page=100&token=${encodeURIComponent(SECRET)}`;
-  return paginatedFetch(URL);
-};
+export function useFetchAlbums(userName: string | undefined) {
+  const firstPage = useQuery({
+    queryKey: ["collection", userName, 1],
+    queryFn: () => fetchCollectionPage(userName ?? "", 1),
+    enabled: Boolean(userName),
+  });
 
-export const useFetchAlbums = () => {
-  return useMutation(fetchAlbums);
-};
+  const pageCount = firstPage.data?.pagination.pages ?? 0;
+  const remainingPages = useQueries(
+    Array.from({ length: Math.max(pageCount - 1, 0) }, (_, index) => ({
+      queryKey: ["collection", userName, index + 2],
+      queryFn: () => fetchCollectionPage(userName ?? "", index + 2),
+    })),
+  );
+
+  const pages = [firstPage, ...remainingPages];
+  const isLoading = pages.some((page) => page.isLoading);
+  const error = (pages.find((page) => page.error)?.error ?? null) as Error | null;
+  const isSuccess = pages.length > 0 && pages.every((page) => page.isSuccess);
+  const albums = isSuccess
+    ? pages.flatMap((page) => page.data?.releases ?? [])
+    : undefined;
+
+  return { albums, isLoading, error };
+}
