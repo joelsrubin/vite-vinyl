@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/discogs/:path*",
+      "destination": "/api/discogs/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
