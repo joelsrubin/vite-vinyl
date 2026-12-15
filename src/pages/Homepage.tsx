@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { isMobile } from "react-device-detect";
 
 import { useNavigate } from "react-router-dom";
 import DebouncedInput from "../components/DebouncedInput";
-import { getMobileStyle } from "../constants";
 
 export function HomePage() {
   const [userName, setUserName] = useState<string>("");
@@ -23,11 +21,7 @@ export function HomePage() {
     <div className="font-mono text-center text-xl mt-20 max-h-100 flex flex-col justify-evenly">
       <h1>Disco</h1>
       <form onSubmit={submitHandler}>
-        <div
-          className={`flex flex-col justify-center content-center items-center mt-10 ${
-            isMobile ? "" : ""
-          }`}
-        >
+        <div className="mx-auto mt-10 flex w-full max-w-xs flex-col items-stretch px-4">
           <DebouncedInput
             onChange={(e) => {
               setError(null);
@@ -35,29 +29,23 @@ export function HomePage() {
             }}
             debounce={0}
             value={userName}
-            className={`p-4 text-lg shadow border-2 border-block ${
+            className={`w-full p-4 text-lg shadow border-2 border-block ${
               error && "border-red-400"
-            } font-mono ${getMobileStyle(isMobile)} `}
+            } font-mono`}
             placeholder="username"
             error={error}
           />
-          <label
-            className={`text-xs text-left mt-2 ${getMobileStyle(isMobile)}`}
-          >
+          <label className="mt-2 text-left text-xs text-gray-500">
             Enter A Discogs Username
           </label>
           <img
             src="/vinyl.svg"
             alt="discogs logo"
-            className={`m-10 ${
-              isMobile ? "h-1/2 w-1/2" : "h-40 w-40"
-            } animate-spin-slow`}
+            className="mx-auto my-10 h-40 w-40 animate-spin-slow"
           />
           <button
             type="submit"
-            className={`${getMobileStyle(
-              isMobile,
-            )} bg-green-200 p-5 rounded hover:bg-green-300 font-mono whitespace-no-wrap text-center text-xl mt-10`}
+            className="mt-2 rounded bg-green-200 p-5 text-center font-mono text-xl hover:bg-green-300"
           >
             submit
           </button>

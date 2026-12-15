@@ -102,12 +102,12 @@ function Library() {
   }
 
   return (
-    <div>
-      <h1 className="font-mono text-center text-2xl mt-10">
+    <div className="flex h-[100svh] flex-col overflow-hidden md:block md:h-auto md:overflow-visible">
+      <h1 className="mt-4 shrink-0 text-center font-mono text-2xl md:mt-10">
         Disco <span className="text-sm text-gray-500">({albums.length})</span>
       </h1>
 
-      <div className="mx-auto mt-6 grid w-full max-w-xl grid-cols-2 gap-3 px-4">
+      <div className="mx-auto mt-4 grid w-full max-w-xl shrink-0 grid-cols-2 gap-3 px-4 md:mt-6">
         <select
           className="w-full border border-block bg-white p-4 font-mono text-lg shadow"
           onChange={(event) => {
