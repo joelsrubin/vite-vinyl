@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/discogs/:path*",
-      "destination": "/api/discogs/:path*"
+      "destination": "https://api.discogs.com/:path*"
     },
     {
       "source": "/(.*)",

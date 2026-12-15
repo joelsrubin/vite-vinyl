@@ -12,9 +12,18 @@ async function authorizedFetch(url: string): Promise<Response> {
   });
 }
 
+async function readJson(response: Response) {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error("Discogs returned a page instead of collection data.");
+  }
+}
+
 async function paginatedFetch(url: string): Promise<Release[]> {
   const response = await authorizedFetch(url);
-  const data = await response.json();
+  const data = await readJson(response);
 
   if (!response.ok || data.message) {
     throw new Error(
@@ -36,7 +45,7 @@ async function paginatedFetch(url: string): Promise<Release[]> {
     await Promise.all(
       urls.map(async (u) => {
         const pageResponse = await authorizedFetch(u);
-        const pageData = await pageResponse.json();
+        const pageData = await readJson(pageResponse);
         if (!pageResponse.ok || pageData.message) {
           throw new Error(pageData.message || "Could not load the collection.");
         }
