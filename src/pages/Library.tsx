@@ -185,7 +185,7 @@ function Library() {
         </div>
       )}
 
-      <MyTable items={visible} />
+      <MyTable key="albums" items={visible} />
     </div>
   );
 }

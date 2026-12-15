@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQueries, useQuery } from "react-query";
 
 const SECRET = import.meta.env.VITE_API_KEY;
@@ -55,9 +56,11 @@ export function useFetchAlbums(userName: string | undefined) {
   const isLoading = pages.some((page) => page.isLoading);
   const error = (pages.find((page) => page.error)?.error ?? null) as Error | null;
   const isSuccess = pages.length > 0 && pages.every((page) => page.isSuccess);
-  const albums = isSuccess
-    ? pages.flatMap((page) => page.data?.releases ?? [])
-    : undefined;
+  const updatedAt = pages.map((page) => page.dataUpdatedAt).join("|");
+  const albums = useMemo(() => {
+    if (!isSuccess) return undefined;
+    return pages.flatMap((page) => page.data?.releases ?? []);
+  }, [isSuccess, updatedAt]);
 
   return { albums, isLoading, error };
 }
