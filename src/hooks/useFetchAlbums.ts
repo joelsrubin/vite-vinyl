@@ -1,6 +1,6 @@
 import { useMutation } from "react-query";
 
-const SECRET = "hjLGSeTHqaHqTYToiYvasaRQJJXRFBspGouqnmuO";
+const SECRET = import.meta.env.VITE_API_KEY;
 
 const DISCOGS_API = "/discogs";
 
